@@ -3989,6 +3989,17 @@ message HealthCheckResponse {
             }
         },
     },
+    beforeUnmount() {
+        // Cancel a pending domain check so its callback cannot run
+        // after this page is gone (for example when saving navigates
+        // away within the debounce window), and flag the instance so
+        // a late socket acknowledgement is ignored as well.
+        if (this.checkDomainDebounce != null) {
+            clearTimeout(this.checkDomainDebounce);
+            this.checkDomainDebounce = null;
+        }
+        this.checkDomainUnmounted = true;
+    },
     mounted() {
         this.init();
 
@@ -4588,6 +4599,9 @@ message HealthCheckResponse {
                 };
 
                 this.$root.getSocket().emit("checkDomain", data, (res) => {
+                    if (this.checkDomainUnmounted) {
+                        return;
+                    }
                     console.log(data);
                     if (!res.ok) {
                         this.domainExpiryUnsupportedReason = res.msgi18n ? this.$t(res.msg, res.meta) : res.msg;
